@@ -11,7 +11,7 @@ from app import create_app
 
 TOKEN = "test-token"
 USER = dict(full_name="Test User", email="test@example.com", phone="5195551234",
-            licence_no="A1234-56789", password="Passw0rd1", confirm="Passw0rd1", consent="on")
+            password="Passw0rd1", confirm="Passw0rd1", consent="on")
 
 
 # every test gets a brand new app and an empty temporary database
@@ -47,7 +47,7 @@ def db_of(c):
 
 # helper: book a car through the real pages, like a customer would
 def book(c, car_id, start, end):
-    return post(c, "/reserve", car_id=car_id, pickup=start, **{"return": end})
+    return post(c, "/reserve", car_id=car_id, pickup=start, licence_no="A1234-56789", **{"return": end})
 
 
 def res_rows(c):
@@ -97,7 +97,7 @@ def test_second_customer_cannot_double_book_same_car(client):
     with other.session_transaction() as s:
         s["_csrf"] = TOKEN
     sign_in(other, email="second@example.com")
-    r = other.post("/reserve", data={"_csrf": TOKEN, "car_id": 2, "pickup": iso(11), "return": iso(13)})
+    r = other.post("/reserve", data={"_csrf": TOKEN, "car_id": 2, "pickup": iso(11), "return": iso(13), "licence_no": "B9999-11111"})
     assert r.status_code == 302 and "/search" in r.headers["Location"]
     assert len(res_rows(client)) == 1
 
@@ -231,8 +231,9 @@ def test_history_cancel_button_only_for_upcoming(client):
 def test_account_page_shows_stored_details(client):
     sign_in(client)
     r = client.get("/account")
-    for text in (b"Test User", b"test@example.com", b"5195551234", b"A1234-56789"):
+    for text in (b"Test User", b"test@example.com", b"5195551234", b"We ask for it when you book"):
         assert text in r.data
+    assert b"How we protect your privacy" in r.data
 
 
 def test_account_pages_require_login_and_block_managers(client):
@@ -251,11 +252,13 @@ def test_delete_needs_correct_password_and_tick_box(client):
 
 def test_delete_wipes_personal_details(client):
     sign_in(client)
+    make_booking(client)   # saves the licence hash, so the delete has something to wipe
     r = post(client, "/account/delete", password="Passw0rd1", understand="on")
     assert r.status_code == 302 and "/login" in r.headers["Location"]
-    name, email, phone, lic = db_of(client).execute(
-        "SELECT full_name,email,phone,licence_no FROM users WHERE id=2").fetchone()
+    name, email, phone, lic, lh, l4 = db_of(client).execute(
+        "SELECT full_name,email,phone,licence_no,licence_hash,licence_last4 FROM users WHERE id=2").fetchone()
     assert name == "Deleted customer" and "test@example.com" not in email and phone == "" and lic == ""
+    assert lh is None and l4 is None
 
 
 def test_deleted_customer_cannot_log_in_and_session_is_over(client):

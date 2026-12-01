@@ -10,7 +10,7 @@ from app import create_app
 
 TOKEN = "test-token"
 GOOD = dict(full_name="Test User", email="test@example.com", phone="5195551234",
-            licence_no="A1234-56789", password="Passw0rd1", confirm="Passw0rd1", consent="on")
+            password="Passw0rd1", confirm="Passw0rd1", consent="on")
 
 
 # every test gets a brand new app and an empty temporary database
@@ -69,7 +69,6 @@ def test_register_duplicate_email_rejected(client):
     ("full_name", "", b"full name"),
     ("email", "not-an-email", b"valid email"),
     ("phone", "123", b"10 digits"),
-    ("licence_no", "x", b"licence number"),
     ("password", "short1", b"8 characters"),
     ("confirm", "Different1", b"do not match"),
     ("consent", "", b"agree"),

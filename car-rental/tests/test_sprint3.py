@@ -8,7 +8,7 @@ from app import create_app
 
 TOKEN = "test-token"
 USER = dict(full_name="Test User", email="test@example.com", phone="5195551234",
-            licence_no="A1234-56789", password="Passw0rd1", confirm="Passw0rd1", consent="on")
+            password="Passw0rd1", confirm="Passw0rd1", consent="on")
 
 
 @pytest.fixture
@@ -50,7 +50,7 @@ def manager(c):
 
 
 def book(c, car_id, start, end):
-    return post(c, "/reserve", car_id=car_id, pickup=start, **{"return": end})
+    return post(c, "/reserve", car_id=car_id, pickup=start, licence_no="A1234-56789", **{"return": end})
 
 
 NEW_CAR = dict(make="Mazda", model="CX-5", car_type="SUV", seats="5", daily_rate="70.00")
