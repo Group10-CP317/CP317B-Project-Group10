@@ -32,6 +32,13 @@ SEED_CARS = [
     ("Ford", "F-150", "Truck", 3, 95.0),
 ]
 
+LICENCE_RE = re.compile(r"[A-Za-z0-9\- ]{5,20}")
+
+
+# spaces and dashes do not matter, so A1234-56789 and a123456789 are treated as the same licence
+def normalise_licence(text):
+    return re.sub(r"[\s-]", "", text).upper()
+
 
 # I use an app factory so the tests can create a fresh app with a temporary database
 def create_app(test_config=None):
@@ -46,6 +53,17 @@ def create_app(test_config=None):
     )
     if test_config:
         app.config.update(test_config)
+
+    # Final feedback: customers should see the car. If a real photo named like toyota-rav4.jpg is in
+    # static/cars it is used, otherwise the page draws an illustration of that body style
+    def car_photo(car):
+        slug = re.sub(r"[^a-z0-9]+", "-", f"{car['make']} {car['model']}".lower()).strip("-")
+        for ext in ("jpg", "jpeg", "png", "webp"):
+            if os.path.exists(os.path.join(BASE_DIR, "static", "cars", f"{slug}.{ext}")):
+                return url_for("static", filename=f"cars/{slug}.{ext}")
+        return None
+
+    app.jinja_env.globals["car_photo"] = car_photo
 
     # ---------- database ----------
     def get_db():
@@ -70,12 +88,23 @@ def create_app(test_config=None):
         # Sprint 3: older databases do not have the active column yet, so I add it once
         if "active" not in [r["name"] for r in db.execute("PRAGMA table_info(cars)")]:
             db.execute("ALTER TABLE cars ADD COLUMN active INTEGER NOT NULL DEFAULT 1")
+        # Final feedback: licence numbers are no longer stored as plain text. Older databases get
+        # two new columns, and any licence number saved earlier is converted to a hash and wiped
+        user_cols = [r["name"] for r in db.execute("PRAGMA table_info(users)")]
+        if "licence_hash" not in user_cols:
+            db.execute("ALTER TABLE users ADD COLUMN licence_hash TEXT")
+            db.execute("ALTER TABLE users ADD COLUMN licence_last4 TEXT")
+        for u in db.execute("SELECT id, licence_no FROM users WHERE licence_hash IS NULL "
+                            "AND licence_no NOT IN ('', 'N/A')").fetchall():
+            norm = normalise_licence(u["licence_no"])
+            db.execute("UPDATE users SET licence_hash=?, licence_last4=?, licence_no='' WHERE id=?",
+                       (generate_password_hash(norm), norm[-4:], u["id"]))
         # only add the demo manager if there is not one already
         if not db.execute("SELECT 1 FROM users WHERE role='manager'").fetchone():
             db.execute(
                 "INSERT INTO users (full_name,email,phone,licence_no,password_hash,role)"
                 " VALUES (?,?,?,?,?,'manager')",
-                ("Demo Manager", "manager@carrental.com", "5195550100", "N/A",
+                ("Demo Manager", "manager@carrental.com", "5195550100", "",
                  generate_password_hash("Manager123!")))
         if not db.execute("SELECT 1 FROM cars").fetchone():
             db.executemany(
@@ -207,7 +236,7 @@ def create_app(test_config=None):
         b["can_cancel"] = b["label"] == "Upcoming"  # only bookings that have not started
         return b
 
-    RES_SQL = """SELECT r.*, c.make, c.model, c.car_type, c.daily_rate
+    RES_SQL = """SELECT r.*, c.make, c.model, c.car_type, c.daily_rate, c.seats
                  FROM reservations r JOIN cars c ON c.id = r.car_id"""
 
     # a customer can only open their own reservations (someone else's gives a 404)
@@ -233,7 +262,7 @@ def create_app(test_config=None):
         form, errors = {}, {}
         if request.method == "POST":
             form = {k: request.form.get(k, "").strip() for k in
-                    ("full_name", "email", "phone", "licence_no")}
+                    ("full_name", "email", "phone")}
             password = request.form.get("password", "")
             confirm = request.form.get("confirm", "")
             form["email"] = form["email"].lower()  # so Test@x.com and test@x.com are the same account
@@ -244,8 +273,6 @@ def create_app(test_config=None):
             digits = re.sub(r"\D", "", form["phone"])  # strip dashes/spaces and keep only the digits
             if len(digits) < 10 or len(digits) > 15:
                 errors["phone"] = "Enter a phone number with at least 10 digits."
-            if not re.fullmatch(r"[A-Za-z0-9\- ]{5,20}", form["licence_no"]):
-                errors["licence_no"] = "Enter your licence number (5 to 20 letters or numbers)."
             # password rule: 8+ characters with at least one letter and one number
             if len(password) < 8 or not re.search(r"\d", password) or not re.search(r"[A-Za-z]", password):
                 errors["password"] = "Use at least 8 characters, with letters and numbers."
@@ -263,9 +290,8 @@ def create_app(test_config=None):
                 # and I store a hash of the password, never the password itself
                 db.execute(
                     "INSERT INTO users (full_name,email,phone,licence_no,password_hash)"
-                    " VALUES (?,?,?,?,?)",
-                    (form["full_name"], form["email"], digits, form["licence_no"],
-                     generate_password_hash(password)))
+                    " VALUES (?,?,?,'',?)",   # licence_no stays empty: the licence is asked for at booking
+                    (form["full_name"], form["email"], digits, generate_password_hash(password)))
                 db.commit()
                 flash("Account created. You can log in now.", "success")
                 return redirect(url_for("login"))
@@ -511,48 +537,44 @@ def create_app(test_config=None):
                  for t in by_type]
         return render_template("manager_preferences.html", types=types, cars=by_car, total=total)
 
-    # UI-2 Search Cars
+    # UI-2 Search Cars. Final feedback: the page now shows the whole fleet before any search, and
+    # every filter is optional. No filters = every car. A type = every car of that type.
+    # Dates = only the cars that are free on those dates (with or without a type).
     @app.route("/search")
     @login_required
     def search():
         if g.user["role"] == "manager":
             return redirect(url_for("manager_home"))  # managers do not rent cars
-        car_type = request.args.get("car_type", "")
-        pickup = request.args.get("pickup", "")
-        ret = request.args.get("return", "")
-        errors, cars, searched = {}, [], False
-        # only validate and search once the form has actually been submitted
-        if car_type or pickup or ret:
-            searched = True
-            if car_type not in CAR_TYPES:
-                errors["car_type"] = "Choose a car type."
-            try:
-                d1 = date.fromisoformat(pickup)
-                if d1 < date.today():
-                    errors["pickup"] = "Pickup date cannot be in the past."
-            except ValueError:
-                errors["pickup"] = "Choose a pickup date."
-                d1 = None
-            try:
-                d2 = date.fromisoformat(ret)
-            except ValueError:
-                errors["return"] = "Choose a return date."
-                d2 = None
-            if d1 and d2 and d2 < d1:
-                errors["return"] = "Return date must be on or after the pickup date."
-            # Availability query: a car is free if it has NO confirmed booking that overlaps the dates.
-            # Two ranges overlap when start <= other end AND end >= other start.
-            if not errors:
-                cars = get_db().execute(
-                    """SELECT * FROM cars c WHERE c.car_type = ? AND c.active = 1 AND NOT EXISTS (
-                           SELECT 1 FROM reservations r
+        car_type = request.args.get("car_type", "").strip()
+        pickup = request.args.get("pickup", "").strip()
+        ret = request.args.get("return", "").strip()
+        submitted = bool(request.args)   # true once the Search button was pressed
+        errors, d1, d2 = {}, None, None
+        if car_type and car_type not in CAR_TYPES:
+            errors["car_type"] = "Choose a car type from the list."
+        if pickup or ret:   # dates are checked only when the customer typed at least one of them
+            d1, d2, date_errors = parse_dates(pickup, ret)
+            errors.update(date_errors)
+        cars = []
+        if not errors:
+            sql, params = "SELECT * FROM cars c WHERE c.active = 1", []
+            if car_type:
+                sql += " AND c.car_type = ?"
+                params.append(car_type)
+            if d1 and d2:
+                # Availability: a car is free if it has NO confirmed booking that overlaps the dates.
+                # Two ranges overlap when start <= other end AND end >= other start.
+                sql += """ AND NOT EXISTS (SELECT 1 FROM reservations r
                            WHERE r.car_id = c.id AND r.status = 'confirmed'
-                             AND r.start_date <= ? AND r.end_date >= ?)
-                       ORDER BY c.daily_rate, c.id""",
-                    (car_type, d2.isoformat(), d1.isoformat())).fetchall()
+                             AND r.start_date <= ? AND r.end_date >= ?)"""
+                params += [d2.isoformat(), d1.isoformat()]
+            cars = get_db().execute(sql + " ORDER BY c.daily_rate, c.id", params).fetchall()
+            if not car_type:   # whole fleet: group by body style so it is easy to scan
+                cars = sorted(cars, key=lambda c: (CAR_TYPES.index(c["car_type"]) if c["car_type"] in CAR_TYPES else 9,
+                                                   c["daily_rate"]))
         return render_template("search.html", car_types=CAR_TYPES, cars=cars, errors=errors,
-                               searched=searched, car_type=car_type, pickup=pickup, ret=ret,
-                               today=date.today().isoformat())
+                               submitted=submitted, car_type=car_type, pickup=pickup, ret=ret,
+                               has_dates=bool(d1 and d2 and not errors), today=date.today().isoformat())
 
     # UI-3 Reserve Car, step 1: the customer reviews the booking before confirming it
     @app.route("/reserve/review")
@@ -569,10 +591,13 @@ def create_app(test_config=None):
             flash("Sorry, that car is no longer available for those dates.", "error")
             return redirect(url_for("search", car_type=car["car_type"], pickup=d1.isoformat(),
                                     **{"return": d2.isoformat()}))
+        return render_review(car, d1, d2, {})
+
+    def render_review(car, d1, d2, errors):
         days = rental_days(d1, d2)
         return render_template("reserve_review.html", car=car, pickup=d1, ret=d2, days=days,
-                               total=days * car["daily_rate"])
-  
+                               total=days * car["daily_rate"], errors=errors)
+
     # UI-3 Reserve Car, step 2: save the booking
     @app.route("/reserve", methods=["POST"])
     @customer_required
@@ -584,6 +609,16 @@ def create_app(test_config=None):
         if car is None or errors:
             flash("That booking could not be made. Please search again.", "error")
             return redirect(url_for("search"))
+        # Final feedback: the driver licence is asked for here, at booking, and only if we do not
+        # already have it. It is saved as a salted hash, never as plain text.
+        licence_hash = licence_last4 = None
+        if not g.user["licence_hash"]:
+            raw = request.form.get("licence_no", "").strip()
+            if not LICENCE_RE.fullmatch(raw):
+                return render_review(car, d1, d2, {
+                    "licence_no": "Enter your driver licence number (5 to 20 letters or numbers)."})
+            norm = normalise_licence(raw)
+            licence_hash, licence_last4 = generate_password_hash(norm), norm[-4:]
         # BEGIN IMMEDIATE locks the database for writing, so if two customers confirm the same
         # car at the same moment the second one sees the first booking and is turned away
         db.execute("BEGIN IMMEDIATE")
@@ -592,6 +627,9 @@ def create_app(test_config=None):
             flash("Sorry, that car was just booked for those dates. Please choose another.", "error")
             return redirect(url_for("search", car_type=car["car_type"], pickup=d1.isoformat(),
                                     **{"return": d2.isoformat()}))
+        if licence_hash:
+            db.execute("UPDATE users SET licence_hash = ?, licence_last4 = ? WHERE id = ?",
+                       (licence_hash, licence_last4, g.user["id"]))
         cur = db.execute(
             "INSERT INTO reservations (user_id, car_id, start_date, end_date) VALUES (?,?,?,?)",
             (g.user["id"], car["id"], d1.isoformat(), d2.isoformat()))
@@ -656,7 +694,8 @@ def create_app(test_config=None):
                    "AND status = 'confirmed' AND start_date > ?", (uid, date.today().isoformat()))
         db.execute(
             """UPDATE users SET full_name = 'Deleted customer', email = ?, phone = '',
-               licence_no = '', password_hash = '!', failed_attempts = 0, locked_until = NULL
+               licence_no = '', licence_hash = NULL, licence_last4 = NULL,
+               password_hash = '!', failed_attempts = 0, locked_until = NULL
                WHERE id = ?""", (f"deleted-{uid}@deleted.invalid", uid))  # '!' can never match a password
         db.commit()
         session.clear()
