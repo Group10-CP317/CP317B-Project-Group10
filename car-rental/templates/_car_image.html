@@ -1,0 +1,29 @@
+{# Shows a car: a real photo if one is saved in static/cars, otherwise a drawing of that body style.
+   The body colour changes with the car's number so the cars in a list are easy to tell apart. #}
+{% macro car_image(make, model, car_type, key, photo=None) %}
+{% set colours = ['#1D524B', '#9A3B3B', '#2F5597', '#59636B', '#B26A22', '#6B4A8C'] %}
+{% set body = colours[key % 6] %}
+{% if photo %}
+<img class="car-photo" src="{{ photo }}" alt="{{ make }} {{ model }}" loading="lazy">
+{% else %}
+<svg class="car-art" viewBox="0 0 320 160" role="img" aria-label="Illustration of a {{ make }} {{ model }}, {{ car_type|lower }}">
+  <ellipse cx="160" cy="142" rx="136" ry="8" fill="#14201E" opacity=".12"/>
+  {% if car_type == 'SUV' %}
+  <path d="M16 118 L16 96 Q16 86 28 84 L62 80 L82 46 Q86 40 96 40 L232 40 Q242 40 247 47 L264 80 L296 86 Q306 88 306 98 L306 118 Z" fill="{{ body }}"/>
+  <path d="M90 50 L146 50 L146 80 L72 80 Z M154 50 L230 50 L250 80 L154 80 Z" fill="#DCEBF0"/>
+  {% elif car_type == 'Truck' %}
+  <path d="M14 118 L14 72 L146 72 L146 52 Q146 46 154 44 L212 44 Q220 44 225 50 L246 82 L292 88 Q302 90 302 100 L302 118 Z" fill="{{ body }}"/>
+  <path d="M158 52 L208 52 L232 82 L158 82 Z" fill="#DCEBF0"/>
+  <rect x="22" y="78" width="116" height="6" fill="#000" opacity=".18"/>
+  {% elif car_type == 'Compact' %}
+  <path d="M34 118 L34 100 Q34 92 44 90 L76 84 L98 52 Q102 48 110 48 L188 48 Q196 48 202 54 L224 84 L278 92 Q288 94 288 104 L288 118 Z" fill="{{ body }}"/>
+  <path d="M104 56 L146 56 L146 84 L84 84 Z M154 56 L190 56 L210 84 L154 84 Z" fill="#DCEBF0"/>
+  {% else %}
+  <path d="M18 118 L18 100 Q18 90 30 88 L68 82 L98 56 Q104 50 114 50 L194 50 Q204 50 210 56 L238 84 L292 90 Q302 92 302 102 L302 118 Z" fill="{{ body }}"/>
+  <path d="M106 58 L148 58 L148 84 L80 84 Z M156 58 L194 58 L220 84 L156 84 Z" fill="#DCEBF0"/>
+  {% endif %}
+  <circle cx="86" cy="118" r="24" fill="#14201E"/><circle cx="86" cy="118" r="10" fill="#C9D4CF"/>
+  <circle cx="236" cy="118" r="24" fill="#14201E"/><circle cx="236" cy="118" r="10" fill="#C9D4CF"/>
+</svg>
+{% endif %}
+{% endmacro %}
