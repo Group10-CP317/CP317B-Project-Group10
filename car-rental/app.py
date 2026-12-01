@@ -1,7 +1,7 @@
-"""Meridian Car Rental - Sprint 1 prototype (Group 10, CP317B).
+"""Meridian Car Rental - final version (Group 10, CP317B).
 
-Stories I built this sprint: UI-1 Create Account, UI-6 Log In,
-ADM-2 Manager Access and UI-2 Search Cars.
+Customer side: create account, log in, search, reserve, cancel, rental history and personal data.
+Manager side: role-protected fleet management and the daily, usage and preference reports.
 """
 import os
 import re
