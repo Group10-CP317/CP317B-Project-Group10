@@ -1,41 +1,58 @@
 {% extends "base.html" %}
+{% from "_car_image.html" import car_image %}
 {% block title %}Search Cars{% endblock %}
 {% block content %}
 <div class="counter">
   <form class="ticket" method="get" action="{{ url_for('search') }}" novalidate>
     <h1>Search Cars</h1>
+    <p class="ticket-note">Every filter is optional. Leave them all empty to see the whole fleet.</p>
     <div class="field">
       <label for="car_type">Car type</label>
-      <select id="car_type" name="car_type" required {% if errors.get('car_type') %}aria-invalid="true" aria-describedby="car_type-err"{% endif %}>
-        <option value="">Choose a type</option>
+      <select id="car_type" name="car_type" {% if errors.get('car_type') %}aria-invalid="true" aria-describedby="car_type-err"{% endif %}>
+        <option value="">Any type</option>
         {% for t in car_types %}<option value="{{ t }}" {{ 'selected' if t == car_type }}>{{ t }}</option>{% endfor %}
       </select>
       {% if errors.get('car_type') %}<span class="err" id="car_type-err">{{ errors['car_type'] }}</span>{% endif %}
     </div>
     <div class="field">
       <label for="pickup">Pickup date</label>
-      <input id="pickup" name="pickup" type="date" min="{{ today }}" value="{{ pickup }}" required {% if errors.get('pickup') %}aria-invalid="true" aria-describedby="pickup-err"{% endif %}>
+      <input id="pickup" name="pickup" type="date" min="{{ today }}" value="{{ pickup }}" {% if errors.get('pickup') %}aria-invalid="true" aria-describedby="pickup-err"{% endif %}>
       {% if errors.get('pickup') %}<span class="err" id="pickup-err">{{ errors['pickup'] }}</span>{% endif %}
     </div>
     <div class="field">
       <label for="return">Return date</label>
-      <input id="return" name="return" type="date" min="{{ today }}" value="{{ ret }}" required {% if errors.get('return') %}aria-invalid="true" aria-describedby="return-err"{% endif %}>
+      <input id="return" name="return" type="date" min="{{ today }}" value="{{ ret }}" {% if errors.get('return') %}aria-invalid="true" aria-describedby="return-err"{% endif %}>
       {% if errors.get('return') %}<span class="err" id="return-err">{{ errors['return'] }}</span>{% endif %}
     </div>
     <button class="btn accent block" type="submit">Search</button>
+    {% if submitted %}<a class="clear" href="{{ url_for('search') }}">Clear filters</a>{% endif %}
   </form>
 
   {# aria-live makes screen readers announce the new results after a search #}
   <section class="results" aria-live="polite">
-    {% if searched and not errors %}
-      <h2>Available cars <span class="count">{{ cars|length }} found</span></h2>
+    {% if errors %}
+      <div class="empty"><strong>Check the highlighted fields</strong>Fix the message shown next to each one, then select Search again.</div>
+    {% else %}
+      <h2>{{ 'Available cars' if has_dates else 'Our fleet' }} <span class="count">{{ cars|length }} {{ 'found' if has_dates else 'cars' }}</span></h2>
+      {# one plain sentence that says exactly what is being shown #}
+      <p class="scope">
+        {% if has_dates %}Showing {{ car_type ~ ' cars' if car_type else 'cars of every type' }} that are free from {{ pickup }} to {{ ret }}.
+        {% elif car_type %}Showing every {{ car_type }} in the fleet. Add pickup and return dates to see which are free.
+        {% elif submitted %}No filters were chosen, so every car in the fleet is shown. Add dates to see which are free.
+        {% else %}Here is everything we rent. Pick a type or dates on the left to narrow it down.{% endif %}
+      </p>
       {% if cars %}
       <ul class="cars">
         {% for c in cars %}
         <li>
-          <span class="plate">{{ c['car_type'] }}</span>
-          <div><div class="car-name">{{ c['make'] }} {{ c['model'] }}</div>
-          <div class="car-meta">{{ c['seats'] }} seats</div></div>
+          <div class="thumb">{{ car_image(c['make'], c['model'], c['car_type'], c['id'], car_photo(c)) }}</div>
+          <div class="info">
+            <span class="plate">{{ c['car_type'] }}</span>
+            <div class="car-name">{{ c['make'] }} {{ c['model'] }}</div>
+            <div class="car-meta">{{ c['seats'] }} seats</div>
+          </div>
+          <div class="price">${{ '%.0f'|format(c['daily_rate']) }}<small>per day</small></div>
+          {% if has_dates %}
           {# sends the customer to the review page with this car and the searched dates #}
           <form method="get" action="{{ url_for('reserve_review') }}" class="reserve">
             <input type="hidden" name="car_id" value="{{ c['id'] }}">
@@ -43,14 +60,15 @@
             <input type="hidden" name="return" value="{{ ret }}">
             <button class="btn" type="submit" aria-label="Reserve {{ c['make'] }} {{ c['model'] }}">Reserve</button>
           </form>
+          {% else %}
+          <span class="need-dates">Choose dates to reserve</span>
+          {% endif %}
         </li>
         {% endfor %}
       </ul>
       {% else %}
       <div class="empty"><strong>No cars are available for those dates.</strong>Try different dates or another car type.</div>
       {% endif %}
-    {% else %}
-      <div class="empty"><strong>Find a car for your trip</strong>Choose a car type and your pickup and return dates, then select Search.</div>
     {% endif %}
   </section>
 </div>

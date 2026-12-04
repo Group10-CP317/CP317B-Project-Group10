@@ -152,3 +152,33 @@ input[aria-invalid=true],select[aria-invalid=true]{border-color:var(--err)}
 .filter .field{margin-bottom:0}
 .tablewrap{overflow-x:auto}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Final feedback: fleet cards with pictures, a centred two-column confirmation, privacy notes */
+.ticket-note{color:#C8DBD6;margin:0 0 16px;font-size:.95rem}
+.clear{display:block;text-align:center;color:#fff;margin-top:14px}
+.scope{color:var(--muted);margin:-4px 0 14px}
+.cars li{grid-template-columns:200px 1fr auto auto;gap:20px}
+.thumb{background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+.car-art,.car-photo{display:block;width:100%;height:auto}
+.car-photo{border-radius:8px;object-fit:cover;aspect-ratio:2/1}
+.info .plate{margin-bottom:6px;display:inline-block;min-width:0}
+.price{min-width:90px}
+.need-dates{color:var(--muted);font-size:.9rem;max-width:110px;text-align:right}
+.ticket .field select,.ticket .field input{color:var(--ink)}
+
+.confirm{max-width:960px;margin:0 auto;text-align:center}
+.confirm .lead{color:var(--muted);margin:-4px 0 22px}
+.confirm-grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:center;text-align:left;
+  background:#fff;border:1px solid var(--line);border-radius:14px;padding:28px}
+.confirm-photo{background:var(--fog);border-radius:12px;padding:20px 18px;text-align:center}
+.confirm-photo .car-name{margin-top:8px}
+.confirm-details .facts{grid-template-columns:100px 1fr}
+.confirm-details .actions{margin-top:20px}
+.licence-line{margin:14px 0 0}
+.privacy ul{margin:0;padding-left:20px;display:grid;gap:10px}
+.simple.privacy,.simple.danger-zone{max-width:760px}
+@media (max-width:820px){
+  .cars li{grid-template-columns:1fr auto}
+  .thumb{grid-column:1/-1}
+  .confirm-grid{grid-template-columns:1fr;padding:20px}
+}

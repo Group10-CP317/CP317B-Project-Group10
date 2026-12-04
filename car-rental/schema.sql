@@ -5,7 +5,9 @@ CREATE TABLE IF NOT EXISTS users (
     full_name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     phone TEXT NOT NULL,
-    licence_no TEXT NOT NULL,
+    licence_no TEXT NOT NULL DEFAULT '',   -- old column, now always empty (licence is hashed below)
+    licence_hash TEXT,             -- salted hash of the driver licence, asked for at booking
+    licence_last4 TEXT,            -- last 4 characters only, so we can show 'ending 6789'
     password_hash TEXT NOT NULL,   -- hashed, never the real password
     role TEXT NOT NULL DEFAULT 'customer' CHECK (role IN ('customer','manager')),
     failed_attempts INTEGER NOT NULL DEFAULT 0,  -- used for the login lockout

@@ -8,13 +8,23 @@
     <dt>Name</dt><dd>{{ g.user['full_name'] }}</dd>
     <dt>Email</dt><dd>{{ g.user['email'] }}</dd>
     <dt>Phone</dt><dd>{{ g.user['phone'] }}</dd>
-    <dt>Licence number</dt><dd>{{ g.user['licence_no'] }}</dd>
+    <dt>Driver licence</dt><dd>{% if g.user['licence_hash'] %}Stored as a secure hash, ending {{ g.user['licence_last4'] }}{% else %}Not given yet. We ask for it when you book.{% endif %}</dd>
     <dt>Password</dt><dd>Stored as a hash, we cannot read it</dd>
   </dl>
 </section>
+<section class="simple privacy">
+  <h2>How we protect your privacy</h2>
+  <ul>
+    <li><strong>We ask for as little as possible.</strong> Registration needs only your name, email, phone and a password. Your driver licence is asked for later, only when you book.</li>
+    <li><strong>Passwords and licence numbers are hashed.</strong> A hash is a one-way scramble with a random salt, so we cannot read the original back. We keep only the last 4 characters of your licence so we can show you which one is on file.</li>
+    <li><strong>Only the right people see your details.</strong> Managers see your name and phone number on a booking so they can hand over the car. They never see your password or your full licence number.</li>
+    <li><strong>Your session is protected.</strong> You are logged out after 15 minutes of inactivity, and every form carries a security token.</li>
+    <li><strong>You are in control.</strong> You can delete your data below at any time.</li>
+  </ul>
+</section>
 <section class="simple danger-zone">
   <h2>Delete my data</h2>
-  <p>This removes your name, email, phone number and licence number, and you will not be able to log in again. Upcoming bookings are cancelled. Past bookings stay in our records without your name. This cannot be undone.</p>
+  <p>This removes your name, email, phone number and licence details, and you will not be able to log in again. Upcoming bookings are cancelled. Past bookings stay in our records without your name. This cannot be undone.</p>
   <form method="post" action="{{ url_for('delete_account') }}" novalidate>
     <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
     <div class="field">

@@ -1,25 +1,46 @@
 {% extends "base.html" %}
+{% from "_car_image.html" import car_image %}
 {% block title %}Confirm Reservation{% endblock %}
 {% block content %}
-<section class="simple">
+<section class="confirm">
   <h1>Confirm Reservation</h1>
-  <dl class="facts">
-    <dt>Car</dt><dd>{{ car['make'] }} {{ car['model'] }} ({{ car['car_type'] }})</dd>
-    <dt>Pickup</dt><dd>{{ pickup.strftime('%b %d, %Y') }}</dd>
-    <dt>Return</dt><dd>{{ ret.strftime('%b %d, %Y') }}</dd>
-    <dt>Length</dt><dd>{{ days }} day{{ 's' if days != 1 }} at ${{ '%.0f'|format(car['daily_rate']) }} per day</dd>
-    <dt>Total</dt><dd class="total">${{ '%.2f'|format(total) }}</dd>
-  </dl>
-  <p class="muted">The return date counts as a rental day.</p>
-  <div class="actions">
-    <form method="post" action="{{ url_for('reserve') }}">
-      <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
-      <input type="hidden" name="car_id" value="{{ car['id'] }}">
-      <input type="hidden" name="pickup" value="{{ pickup.isoformat() }}">
-      <input type="hidden" name="return" value="{{ ret.isoformat() }}">
-      <button class="btn" type="submit">Confirm reservation</button>
-    </form>
-    <a class="btn secondary" href="{{ url_for('search', car_type=car['car_type'], pickup=pickup.isoformat(), **{'return': ret.isoformat()}) }}">Back to results</a>
+  <p class="lead">Check the details below. Nothing is booked until you confirm.</p>
+  <div class="confirm-grid">
+    <div class="confirm-photo">
+      {{ car_image(car['make'], car['model'], car['car_type'], car['id'], car_photo(car)) }}
+      <div class="car-name">{{ car['make'] }} {{ car['model'] }}</div>
+      <div class="car-meta">{{ car['car_type'] }} · {{ car['seats'] }} seats</div>
+    </div>
+    <div class="confirm-details">
+      <dl class="facts">
+        <dt>Pickup</dt><dd>{{ pickup.strftime('%b %d, %Y') }}</dd>
+        <dt>Return</dt><dd>{{ ret.strftime('%b %d, %Y') }}</dd>
+        <dt>Length</dt><dd>{{ days }} day{{ 's' if days != 1 }} at ${{ '%.0f'|format(car['daily_rate']) }} per day</dd>
+        <dt>Total</dt><dd class="total">${{ '%.2f'|format(total) }}</dd>
+      </dl>
+      <p class="muted">The return date counts as a rental day.</p>
+      <form method="post" action="{{ url_for('reserve') }}" novalidate>
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <input type="hidden" name="car_id" value="{{ car['id'] }}">
+        <input type="hidden" name="pickup" value="{{ pickup.isoformat() }}">
+        <input type="hidden" name="return" value="{{ ret.isoformat() }}">
+        {% if g.user['licence_hash'] %}
+        <p class="licence-line"><strong>Driver licence on file:</strong> ending {{ g.user['licence_last4'] }}</p>
+        {% else %}
+        <div class="field">
+          <label for="licence_no">Driver licence number</label>
+          <span class="hint" id="licence_no-hint">We ask for it now, when you book. It is stored as a secure hash, never as plain text.</span>
+          <input id="licence_no" name="licence_no" type="text" autocomplete="off" required
+                 {% if errors.get('licence_no') %}aria-invalid="true" aria-describedby="licence_no-err"{% else %}aria-describedby="licence_no-hint"{% endif %}>
+          {% if errors.get('licence_no') %}<span class="err" id="licence_no-err">{{ errors['licence_no'] }}</span>{% endif %}
+        </div>
+        {% endif %}
+        <div class="actions">
+          <button class="btn" type="submit">Confirm reservation</button>
+          <a class="btn secondary" href="{{ url_for('search', car_type=car['car_type'], pickup=pickup.isoformat(), **{'return': ret.isoformat()}) }}">Back to results</a>
+        </div>
+      </form>
+    </div>
   </div>
 </section>
 {% endblock %}

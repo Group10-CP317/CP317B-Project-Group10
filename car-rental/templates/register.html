@@ -10,8 +10,8 @@
     </div>
     <ul class="steps">
       <li>Name and contact details</li>
-      <li>Driver licence number</li>
       <li>A password you choose</li>
+      <li>Your driver licence comes later, only when you book</li>
     </ul>
   </aside>
   <section class="panel">
@@ -21,12 +21,11 @@
     {{ field('full_name','Full name','text',form.get('full_name',''),errors,'name') }}
     {{ field('email','Email','email',form.get('email',''),errors,'email') }}
     {{ field('phone','Phone number','tel',form.get('phone',''),errors,'tel','At least 10 digits') }}
-    {{ field('licence_no','Driver licence number','text',form.get('licence_no',''),errors,'off') }}
     {{ field('password','Password','password','',errors,'new-password','At least 8 characters, with letters and numbers') }}
     {{ field('confirm','Confirm password','password','',errors,'new-password') }}
     <div class="field check">
       <input id="consent" name="consent" type="checkbox" {% if errors.get('consent') %}aria-invalid="true" aria-describedby="consent-err"{% endif %}>
-      <label for="consent">I agree that my name, contact details and licence number are used only to process my rentals, and I can view or delete them at any time.</label>
+      <label for="consent">I agree that my name and contact details are used only to process my rentals, and I can view or delete them at any time.</label>
       {% if errors.get('consent') %}<span class="err" id="consent-err">{{ errors['consent'] }}</span>{% endif %}
     </div>
     <button class="btn block" type="submit">Create Account</button>
